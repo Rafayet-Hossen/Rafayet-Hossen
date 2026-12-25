@@ -1,197 +1,262 @@
-"""Redraws the live parts of the profile README from the GitHub API.
+"""Redraws the live ASCII parts of the profile README from the GitHub API.
 
-Updates assets/languages.svg, assets/river.svg and the "recently pushed"
-table in README.md. Standard library only. Run by .github/workflows/profile.yml.
+Each block sits between <!-- name:start --> and <!-- name:end --> markers in
+README.md: neofetch, heatmap, langs, commits, recent. Standard library only.
+Run by .github/workflows/profile.yml, or locally with:
+
+    GITHUB_TOKEN=$(gh auth token) python3 scripts/update_profile.py
 """
-import base64
 import json
 import os
 import re
 import urllib.request
-from collections import Counter, defaultdict
-from datetime import date
+from collections import Counter
+from datetime import date, datetime, timezone
 from html import escape
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 USER = os.environ.get("PROFILE_USER", "Rafayet-Hossen")
+GH = f"https://github.com/{USER}"
 
-BG, MID, LEAF, CREAM, RED = "#06281f", "#14503f", "#8fd0b0", "#f5f0e1", "#e8364a"
-
-# Repositories to leave out of the "recently pushed" table.
-HIDE_RECENT = {USER, "test", "ct2"}
-# Notebooks are Python too, so count them together.
+# Repositories to leave out of the tables.
+HIDE = {USER, "test", "ct2", "skills-introduction-to-github"}
+# Notebooks are Python too, so count them together. Build files are not languages.
 MERGE = {"Jupyter Notebook": "Python"}
-MAX_LANGUAGES = 7
-MAX_YEARS = 4
+SKIP_LANGS = {"Makefile", "Dockerfile", "Shell", "Batchfile", "Procfile"}
 
 
-def font(name, file):
-    data = base64.b64encode((ROOT / "scripts/fonts" / file).read_bytes()).decode()
-    return f"@font-face{{font-family:{name};src:url(data:font/woff2;base64,{data})}}"
+# ---------------------------------------------------------------- GitHub API
 
-
-def svg(width, height, body, label, css=""):
-    style = (
-        font("Jersey", "jersey.woff2") + font("Chivo", "chivo.woff2")
-        + ".d{font-family:Jersey,monospace}.m{font-family:Chivo,monospace}" + css
-        + "@media (prefers-reduced-motion:reduce){*{animation:none!important}}"
-    )
-    return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
-        f'width="{width}" height="{height}" role="img" aria-label="{escape(label, quote=True)}">'
-        f"<style>{style}</style>{body}</svg>\n"
-    )
-
-
-def language_card(repos):
-    """One dot per language per year. Area = number of repositories."""
-    grid, totals = defaultdict(Counter), Counter()
-    for repo in repos:
-        lang = MERGE.get(repo["language"], repo["language"])
-        if repo["fork"] or not lang:
-            continue
-        grid[int(repo["pushed_at"][:4])][lang] += 1
-        totals[lang] += 1
-    langs = [name for name, _ in totals.most_common(MAX_LANGUAGES)]
-    years = sorted(grid)[-MAX_YEARS:]
-    biggest = max((grid[y][l] for y in years for l in langs), default=1)
-    row, top = 88, 218
-    height = top + row * len(langs) + 14
-    step = 200
-    out = [
-        f'<rect width="1200" height="{height}" rx="20" fill="{BG}"/>',
-        f'<text class="d" x="56" y="88" font-size="68" fill="{CREAM}">What I write, year by year</text>',
-    ]
-    for i, year in enumerate(years):
-        out.append(f'<text class="m" x="{370 + i * step}" y="156" font-size="30" fill="{LEAF}" text-anchor="middle">{year}</text>')
-    out.append(f'<text class="m" x="1144" y="156" font-size="30" fill="{LEAF}" text-anchor="end">repos</text>')
-    peaks = {y: max(grid[y][l] for l in langs) for y in years}
-    for r, lang in enumerate(langs):
-        y = top + r * row
-        out.append(f'<line x1="56" x2="1144" y1="{y - row / 2:g}" y2="{y - row / 2:g}" stroke="{MID}" stroke-width="2"/>')
-        out.append(f'<text class="d" x="56" y="{y + 16}" font-size="52" fill="{CREAM}">{escape(lang)}</text>')
-        for i, year in enumerate(years):
-            n, x = grid[year][lang], 370 + i * step
-            if not n:
-                continue
-            radius = 38 * (n / biggest) ** 0.5
-            colour = RED if n == peaks[year] and n > 1 else LEAF
-            out.append(f'<circle cx="{x}" cy="{y}" r="{radius:.1f}" fill="{colour}"/>')
-            out.append(f'<text class="m" x="{x + radius + 12:.1f}" y="{y + 10}" font-size="28" fill="{CREAM}">{n}</text>')
-        out.append(f'<text class="d" x="1144" y="{y + 16}" font-size="52" fill="{CREAM}" text-anchor="end">{totals[lang]}</text>')
-    label = "Repositories by main language: " + ", ".join(f"{l} {totals[l]}" for l in langs)
-    return svg(1200, height, "".join(out), label)
-
-
-def river_card(weeks=None, total=None):
-    """The last year of contributions as a river: wider means a busier week."""
-    out = [f'<rect width="1200" height="430" rx="20" fill="{BG}"/>']
-    if weeks:
-        title, side = "My year as a river", f"{total:,} contributions"
-        counts = [w["count"] for w in weeks]
-    else:
-        title, side = "My year as a river", "fills in on first run"
-        counts = [0] * 53
-    peak = max(max(counts), 1)
-    xs = [56 + i * 1088 / (len(counts) - 1) for i in range(len(counts))]
-    half = [5 + 88 * (c / peak) ** 0.6 for c in counts]
-    mid = 236
-
-    def curve(points):
-        path = ""
-        for (x0, y0), (x1, y1) in zip(points, points[1:]):
-            m = (x0 + x1) / 2
-            path += f"C{m:.1f},{y0:.1f} {m:.1f},{y1:.1f} {x1:.1f},{y1:.1f}"
-        return path
-
-    upper = [(x, mid - h) for x, h in zip(xs, half)]
-    lower = [(x, mid + h) for x, h in zip(xs, half)][::-1]
-    shape = (f"M{upper[0][0]:.1f},{upper[0][1]:.1f}" + curve(upper)
-             + f"L{lower[0][0]:.1f},{lower[0][1]:.1f}" + curve(lower) + "Z")
-    out.append(f'<text class="d" x="56" y="88" font-size="68" fill="{CREAM}">{title}</text>')
-    out.append(f'<text class="m" x="1144" y="84" font-size="30" fill="{LEAF}" text-anchor="end">{side}</text>')
-    out.append(f'<path d="{shape}" fill="{LEAF}"/>')
-    out.append(f'<line class="flow" x1="56" x2="1144" y1="{mid}" y2="{mid}" stroke="{BG}" stroke-width="3" stroke-dasharray="26 34"/>')
-    if weeks and max(counts):
-        i = counts.index(max(counts))
-        anchor, tx = ("end", xs[i] - 26) if xs[i] > 600 else ("start", xs[i] + 26)
-        out.append(f'<circle cx="{xs[i]:.1f}" cy="{mid}" r="15" fill="{RED}"/>')
-        last_month, last_x = None, -999
-        for x, week in zip(xs, weeks):
-            month = date.fromisoformat(week["start"]).strftime("%b")
-            if month != last_month and x - last_x > 80 and x < 1110:
-                out.append(f'<text class="m" x="{x:.1f}" y="372" font-size="26" fill="{LEAF}">{month}</text>')
-                last_x = x
-            last_month = month
-        out.append(f'<text class="m" x="56" y="410" font-size="26" fill="{CREAM}">Red marks my busiest week: {counts[i]} contributions</text>')
-    css = ".flow{animation:flow 3s linear infinite}@keyframes flow{to{stroke-dashoffset:-60}}"
-    label = f"{total} contributions in the last year" if weeks else "Contribution river, waiting for its first update"
-    return svg(1200, 430, "".join(out), label, css)
-
-
-def recent_table(repos, count=4):
-    rows = ["| Repository | Language | Last push |", "|:--|:--|:--|"]
-    picked = [r for r in repos if not r["fork"] and r["name"] not in HIDE_RECENT]
-    picked.sort(key=lambda r: r["pushed_at"], reverse=True)
-    for r in picked[:count]:
-        day = date.fromisoformat(r["pushed_at"][:10])
-        rows.append(f'| [{r["name"]}](https://github.com/{USER}/{r["name"]}) | {r["language"] or "Mixed"} | {day.day} {day:%b %Y} |')
-    return "\n".join(rows)
-
-
-def api(path, payload=None):
+def api(query, **variables):
     request = urllib.request.Request(
-        "https://api.github.com" + path,
-        data=json.dumps(payload).encode() if payload else None,
+        "https://api.github.com/graphql",
+        data=json.dumps({"query": query, "variables": variables}).encode(),
         headers={
             "Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}",
-            "Accept": "application/vnd.github+json",
-            "User-Agent": f"{USER}-profile",
+            "User-Agent": "profile-readme",
         },
     )
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return json.load(response)
-
-
-def fetch_repos():
-    repos, page = [], 1
-    while True:
-        batch = api(f"/users/{USER}/repos?type=owner&per_page=100&page={page}")
-        repos += batch
-        if len(batch) < 100:
-            return repos
-        page += 1
-
-
-def fetch_weeks():
-    query = """query($login:String!){user(login:$login){contributionsCollection{
-      contributionCalendar{totalContributions weeks{firstDay contributionDays{contributionCount}}}}}}"""
-    reply = api("/graphql", {"query": query, "variables": {"login": USER}})
+    with urllib.request.urlopen(request, timeout=60) as response:
+        reply = json.load(response)
     if reply.get("errors"):
         raise RuntimeError(reply["errors"])
-    calendar = reply["data"]["user"]["contributionsCollection"]["contributionCalendar"]
-    weeks = [
-        {"start": w["firstDay"], "count": sum(d["contributionCount"] for d in w["contributionDays"])}
-        for w in calendar["weeks"]
+    return reply["data"]
+
+
+def fetch_user():
+    return api("""query($login:String!){user(login:$login){
+      id createdAt followers{totalCount}
+      contributionsCollection{
+        totalCommitContributions totalPullRequestContributions
+        contributionCalendar{totalContributions
+          weeks{contributionDays{date contributionCount}}}}}}""", login=USER)["user"]
+
+
+def fetch_repos(author_id):
+    query = """query($login:String!,$id:ID!,$after:String){user(login:$login){
+      repositories(ownerAffiliations:OWNER,isFork:false,privacy:PUBLIC,first:50,after:$after,
+                   orderBy:{field:PUSHED_AT,direction:DESC}){
+        pageInfo{hasNextPage endCursor}
+        nodes{name stargazerCount pushedAt primaryLanguage{name}
+          languages(first:10,orderBy:{field:SIZE,direction:DESC}){edges{size node{name}}}
+          defaultBranchRef{target{...on Commit{history(author:{id:$id}){totalCount}}}}}}}}"""
+    repos, after = [], None
+    while True:
+        page = api(query, login=USER, id=author_id, after=after)["user"]["repositories"]
+        repos += page["nodes"]
+        if not page["pageInfo"]["hasNextPage"]:
+            return repos
+        after = page["pageInfo"]["endCursor"]
+
+
+def language(repo):
+    name = (repo["primaryLanguage"] or {}).get("name", "Mixed")
+    return MERGE.get(name, name)
+
+
+def commits(repo):
+    ref = repo["defaultBranchRef"]
+    return ref["target"]["history"]["totalCount"] if ref else 0
+
+
+# ---------------------------------------------------------------- drawing
+
+def pre(lines):
+    return "<pre>\n" + "\n".join(line.rstrip() for line in lines) + "\n</pre>"
+
+
+def bar(value, peak, width, full="█", empty="░"):
+    filled = round(width * value / peak) if peak else 0
+    return full * filled + empty * (width - filled)
+
+
+def link(name, url, width=None):
+    """A link inside <pre>, padded by its visible text."""
+    pad = " " * (width - len(name)) if width else ""
+    return f'<a href="{url}">{escape(name)}</a>{pad}'
+
+
+def flag(width=30, height=11):
+    """The flag of Bangladesh: a red disc, a little left of centre, on green."""
+    cx, cy, r = width * 0.45, (height - 1) / 2, height * 0.33
+    rows = ["▄" * (width + 2)]
+    for y in range(height):
+        row = ""
+        for x in range(width):
+            inside = ((x + 0.5 - cx) / 2) ** 2 + (y - cy) ** 2 <= r * r
+            row += "█" if inside else "▒"
+        rows.append("▐" + row + "▌")
+    rows.append("▀" * (width + 2))
+    return rows
+
+
+def streaks(days):
+    """Current and longest run of days with at least one contribution."""
+    longest = run = 0
+    for day in days:
+        run = run + 1 if day["contributionCount"] else 0
+        longest = max(longest, run)
+    current = 0
+    for i, day in enumerate(reversed(days)):
+        if day["contributionCount"]:
+            current += 1
+        elif i:  # today may still be empty
+            break
+    return current, longest
+
+
+def language_totals(repos):
+    totals = Counter()
+    for repo in repos:
+        if repo["name"] in HIDE:
+            continue
+        for edge in repo["languages"]["edges"]:
+            name = MERGE.get(edge["node"]["name"], edge["node"]["name"])
+            if name not in SKIP_LANGS:
+                totals[name] += edge["size"]
+    return totals
+
+
+def neofetch(user, repos, langs):
+    calendar = user["contributionsCollection"]["contributionCalendar"]
+    days = [d for w in calendar["weeks"] for d in w["contributionDays"]]
+    current, longest = streaks(days)
+    joined = datetime.fromisoformat(user["createdAt"].replace("Z", "+00:00"))
+    years = (datetime.now(timezone.utc) - joined).days / 365.25
+    stars = sum(r["stargazerCount"] for r in repos)
+    top = ", ".join(name for name, _ in langs.most_common(3))
+    collection = user["contributionsCollection"]
+    info = [
+        f"<b>rafayet</b>@<b>dhaka</b>",
+        "─" * 34,
+        f"<b>os</b>        Bangladesh (Asia/Dhaka, UTC+6)",
+        f"<b>role</b>      Full-stack web + machine learning",
+        f"<b>uptime</b>    {years:.1f} years on GitHub",
+        f"<b>shell</b>     python · django · fastapi",
+        f"<b>top</b>       {top}",
+        f"<b>repos</b>     {len(repos)} public · {stars} stars",
+        f"<b>year</b>      {calendar['totalContributions']:,} contributions",
+        f"<b>commits</b>   {collection['totalCommitContributions']:,} · {collection['totalPullRequestContributions']} PRs",
+        f"<b>streak</b>    {current} day{'s' * (current != 1)} now · best {longest}",
+        "",
+        "███▓▓▓▒▒▒░░░",
     ]
-    return weeks, calendar["totalContributions"]
+    art = flag()
+    width = len(art[0]) + 4
+    lines = []
+    for i in range(max(len(art), len(info))):
+        left = art[i] if i < len(art) else ""
+        right = info[i] if i < len(info) else ""
+        lines.append(left.ljust(width) + right)
+    lines.append("")
+    lines.append(" " * width + "আমার সোনার বাংলা, আমি তোমায় ভালোবাসি")
+    return pre(lines)
 
 
-def update_readme(table):
-    path = ROOT / "README.md"
-    text = path.read_text(encoding="utf-8")
-    block = f"<!-- recent:start -->\n{table}\n<!-- recent:end -->"
-    text = re.sub(r"<!-- recent:start -->.*?<!-- recent:end -->", lambda _: block, text, flags=re.S)
-    path.write_text(text, encoding="utf-8")
+def heatmap(user):
+    """The contribution calendar, one character per day."""
+    weeks = user["contributionsCollection"]["contributionCalendar"]["weeks"]
+    counts = sorted(d["contributionCount"] for w in weeks for d in w["contributionDays"] if d["contributionCount"])
+    shades = " ·░▒▓█"
+
+    def shade(n):
+        if not n:
+            return shades[1]
+        for level, cut in enumerate((0.25, 0.5, 0.75), start=2):
+            if n <= counts[int(cut * (len(counts) - 1))]:
+                return shades[level]
+        return shades[5]
+
+    months, last = [" "] * len(weeks), None
+    for i, week in enumerate(weeks):
+        month = date.fromisoformat(week["contributionDays"][0]["date"]).strftime("%b")
+        if month != last and i + 3 <= len(weeks) and "".join(months[max(0, i - 3):i]).strip() == "":
+            months[i:i + 3] = list(month)
+        last = month
+    # The first week can start mid-week: pad it so rows stay Sunday to Saturday.
+    first = weeks[0]["contributionDays"]
+    offset = (date.fromisoformat(first[0]["date"]).weekday() + 1) % 7
+    weeks = [{"contributionDays": [{"contributionCount": None}] * offset + first}] + weeks[1:]
+    lines = ["     " + "".join(months[:len(weeks)])]
+    labels = ["", "Mon", "", "Wed", "", "Fri", ""]
+    for day in range(7):
+        row = "".join(" " if day >= len(w["contributionDays"]) or w["contributionDays"][day]["contributionCount"] is None
+                      else shade(w["contributionDays"][day]["contributionCount"]) for w in weeks)
+        lines.append(f"{labels[day]:<4} {row}")
+    lines.append("")
+    lines.append(f"     less {shades[1:]} more")
+    return pre(lines)
+
+
+def lang_block(langs, count=8):
+    total = sum(langs.values())
+    top = langs.most_common(count)
+    peak = top[0][1] if top else 1
+    lines = [f"{name:<14}{bar(size, peak, 40)}  {100 * size / total:5.1f}%" for name, size in top]
+    return pre(lines)
+
+
+def commit_block(repos, count=6):
+    picked = sorted((r for r in repos if r["name"] not in HIDE), key=commits, reverse=True)[:count]
+    peak = commits(picked[0]) if picked else 1
+    lines = []
+    for rank, repo in enumerate(picked, 1):
+        lang = language(repo)
+        lines.append(f"{rank:>2}. {link(repo['name'], f'{GH}/{repo['name']}', 22)} {lang[:12]:<12} "
+                     f"{bar(commits(repo), peak, 24, '■', '·')} {commits(repo):>4}")
+    return pre(lines)
+
+
+def recent_block(repos, count=5):
+    picked = [r for r in repos if r["name"] not in HIDE][:count]  # already sorted by push
+    lines = []
+    for repo in picked:
+        day = date.fromisoformat(repo["pushedAt"][:10])
+        lang = language(repo)
+        lines.append(f"$ git push  {link(repo['name'], f'{GH}/{repo['name']}', 22)} {lang[:12]:<12} {day:%d %b %Y}")
+    return pre(lines)
+
+
+# ---------------------------------------------------------------- README
+
+def replace(text, name, body):
+    block = f"<!-- {name}:start -->\n{body}\n<!-- {name}:end -->"
+    return re.sub(rf"<!-- {name}:start -->.*?<!-- {name}:end -->", lambda _: block, text, flags=re.S)
 
 
 def main():
-    repos = fetch_repos()
-    weeks, total = fetch_weeks()
-    (ROOT / "assets/languages.svg").write_text(language_card(repos), encoding="utf-8")
-    (ROOT / "assets/river.svg").write_text(river_card(weeks, total), encoding="utf-8")
-    update_readme(recent_table(repos))
+    user = fetch_user()
+    repos = fetch_repos(user["id"])
+    langs = language_totals(repos)
+    path = ROOT / "README.md"
+    text = path.read_text(encoding="utf-8")
+    text = replace(text, "neofetch", neofetch(user, repos, langs))
+    text = replace(text, "heatmap", heatmap(user))
+    text = replace(text, "langs", lang_block(langs))
+    text = replace(text, "commits", commit_block(repos))
+    text = replace(text, "recent", recent_block(repos))
+    path.write_text(text, encoding="utf-8")
 
 
 if __name__ == "__main__":

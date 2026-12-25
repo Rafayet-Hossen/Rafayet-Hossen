@@ -1,21 +1,41 @@
+<p><img src="assets/hero.svg" width="100%" alt="Md Rafayet Hossen. Full-stack web and machine learning. Dhaka, Bangladesh."></p>
 
-## 🌐 Socials:
-[![Instagram](https://img.shields.io/badge/Instagram-%23E4405F.svg?logo=Instagram&logoColor=white)](https://instagram.com/rafayet2022) [![LinkedIn](https://img.shields.io/badge/LinkedIn-%230077B5.svg?logo=linkedin&logoColor=white)](https://linkedin.com/in/mdrafayethossen) [![Quora](https://img.shields.io/badge/Quora-%23B92B27.svg?logo=Quora&logoColor=white)](https://quora.com/profile/Rafayet Hossen) [![Stack Overflow](https://img.shields.io/badge/-Stackoverflow-FE7A16?logo=stack-overflow&logoColor=white)](https://stackoverflow.com/users/19060624) [![YouTube](https://img.shields.io/badge/YouTube-%23FF0000.svg?logo=YouTube&logoColor=white)](https://youtube.com/@Rafayet Hossen) 
+I'm a full-stack web developer in Dhaka. I started with HTML and CSS, moved through React and Java, and now spend most of my time in Python: Django and FastAPI backends, plus machine learning coursework.
 
-# 💻 Tech Stack:
-![C](https://img.shields.io/badge/c-%2300599C.svg?style=plastic&logo=c&logoColor=white) ![C++](https://img.shields.io/badge/c++-%2300599C.svg?style=plastic&logo=c%2B%2B&logoColor=white) ![Java](https://img.shields.io/badge/java-%23ED8B00.svg?style=plastic&logo=openjdk&logoColor=white) ![HTML5](https://img.shields.io/badge/html5-%23E34F26.svg?style=plastic&logo=html5&logoColor=white) ![CSS3](https://img.shields.io/badge/css3-%231572B6.svg?style=plastic&logo=css3&logoColor=white) ![JavaScript](https://img.shields.io/badge/javascript-%23323330.svg?style=plastic&logo=javascript&logoColor=%23F7DF1E) ![Windows Terminal](https://img.shields.io/badge/Windows%20Terminal-%234D4D4D.svg?style=plastic&logo=windows-terminal&logoColor=white)
-# 📊 GitHub Stats:
-![](https://github-readme-stats.vercel.app/api?username=Rafayet-Hossen&theme=nightowl&hide_border=false&include_all_commits=true&count_private=false)<br/>
-![](https://github-readme-streak-stats.herokuapp.com/?user=Rafayet-Hossen&theme=nightowl&hide_border=false)<br/>
-![](https://github-readme-stats.vercel.app/api/top-langs/?username=Rafayet-Hossen&theme=nightowl&hide_border=false&include_all_commits=true&count_private=false&layout=compact)
+<p align="center">
+  <a href="https://linkedin.com/in/mdrafayethossen"><img src="assets/link-linkedin.svg" width="24%" alt="LinkedIn"></a>
+  <a href="https://stackoverflow.com/users/19060624"><img src="assets/link-stackoverflow.svg" width="24%" alt="Stack Overflow"></a>
+  <a href="https://instagram.com/rafayet2022"><img src="assets/link-instagram.svg" width="24%" alt="Instagram"></a>
+  <a href="https://www.quora.com/profile/Rafayet-Hossen"><img src="assets/link-quora.svg" width="24%" alt="Quora"></a>
+</p>
 
-## 🏆 GitHub Trophies
-![](https://github-profile-trophy.vercel.app/?username=Rafayet-Hossen&theme=monokai&no-frame=false&no-bg=false&margin-w=4)
+## Select a project to boot
 
-### ✍️ Random Dev Quote
-![](https://quotes-github-readme.vercel.app/api?type=horizontal&theme=radical)
+<p>
+<a href="https://github.com/Rafayet-Hossen/MartyrsGrub"><img src="assets/boot-martyrsgrub.svg" width="100%" alt="MartyrsGrub: a GRUB theme for the National Martyrs' Memorial"></a>
+<a href="https://github.com/Rafayet-Hossen/AI-Confidence-Coach"><img src="assets/boot-confidence.svg" width="100%" alt="AI Confidence Coach: feedback on how confidently you present"></a>
+<a href="https://github.com/Rafayet-Hossen/SimpleGIS"><img src="assets/boot-simplegis.svg" width="100%" alt="SimpleGIS: map pins, driving routes and distances"></a>
+<a href="https://github.com/Rafayet-Hossen/ZCareApplication"><img src="assets/boot-zcare.svg" width="100%" alt="ZCare: a baby care desktop app for parents and doctors"></a>
+<a href="https://github.com/Rafayet-Hossen/taskify"><img src="assets/boot-taskify.svg" width="100%" alt="taskify: a task manager backend"></a>
+</p>
 
----
-[![](https://visitcount.itsvg.in/api?id=Rafayet-Hossen&icon=10&color=13)](https://visitcount.itsvg.in)
+## Languages and tools
 
-<!-- Proudly created with GPRM ( https://gprm.itsvg.in ) -->
+<p><img src="assets/languages.svg" width="100%" alt="Dot chart of my repositories by main language and year of last push"></p>
+
+Each repository counts once, under its main language and the year I last pushed to it. Red marks the top language of that year.
+
+<p><img src="assets/stack.svg" width="100%" alt="Python, Django, FastAPI, scikit-learn, pandas, PostgreSQL, JavaScript, React, Tailwind CSS, Express, HTML, CSS, Java, C++, C, PHP, MySQL, Leaflet"></p>
+
+## Lately
+
+<p><img src="assets/river.svg" width="100%" alt="My GitHub contributions over the last year, drawn as a river"></p>
+
+<!-- recent:start -->
+| Repository | Language | Last push |
+|:--|:--|:--|
+| [MartyrsGrub](https://github.com/Rafayet-Hossen/MartyrsGrub) | Python | 11 Dec 2026 |
+| [Codeforces-Solve](https://github.com/Rafayet-Hossen/Codeforces-Solve) | C++ | 22 Nov 2026 |
+| [blog-api](https://github.com/Rafayet-Hossen/blog-api) | Python | 25 Oct 2026 |
+| [AI-Confidence-Coach](https://github.com/Rafayet-Hossen/AI-Confidence-Coach) | JavaScript | 8 Oct 2026 |
+<!-- recent:end -->
